@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>SnapFit</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1115">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SnapFit">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1115; --card:#191c23; --card2:#20242d; --line:#2a2f3a;
+    --txt:#f2f4f8; --muted:#9aa3b2; --accent:#c8a15a; --accent2:#e4c98a;
+    --ok:#4caf82; --danger:#e2685f; --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  body{padding-bottom:78px;max-width:520px;margin:0 auto;min-height:100vh}
+  header{padding:calc(14px + env(safe-area-inset-top)) 18px 8px;text-align:center;position:relative}
+  header h1{margin:0;font-size:20px;letter-spacing:.5px;font-weight:600}
+  header h1 span{color:var(--accent)}
+  header p{margin:4px 0 0;color:var(--muted);font-size:12px}
+  #langSel{position:absolute;left:14px;top:calc(13px + env(safe-area-inset-top));
+    background:var(--card2);color:var(--txt);border:1px solid var(--line);
+    border-radius:20px;padding:6px 10px;font-size:12px;font-weight:600}
+  #installBtn{display:none;position:absolute;right:14px;top:calc(13px + env(safe-area-inset-top));
+    background:var(--accent);color:#141414;border:none;border-radius:20px;
+    padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer}
+  .view{display:none;padding:8px 16px 20px;animation:fade .25s ease}
+  .view.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .btn{border:none;border-radius:12px;padding:13px 16px;font-size:15px;font-weight:600;
+    cursor:pointer;width:100%;transition:.15s;background:var(--accent);color:#141414}
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.55}
+  .btn.sec{background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+  .btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+  .row{display:flex;gap:10px}
+
+  #reader{width:100%;border-radius:var(--radius);overflow:hidden;background:#000;margin-bottom:14px}
+  .scan-hint{color:var(--muted);font-size:13px;text-align:center;margin:10px 0;line-height:1.5}
+  .scanned{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px;margin-bottom:14px}
+  .scanned code{color:var(--accent2);font-size:13px}
+
+  label{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px}
+  input,textarea{width:100%;background:var(--card2);border:1px solid var(--line);
+    color:var(--txt);border-radius:10px;padding:11px 12px;font-size:15px;font-family:inherit}
+  textarea{resize:vertical;min-height:52px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:var(--card2);border:1px solid var(--line);border-radius:20px;
+    padding:8px 14px;font-size:13px;cursor:pointer;color:var(--muted);transition:.15s}
+  .chip.on{background:var(--accent);color:#141414;border-color:var(--accent);font-weight:600}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px;margin-bottom:12px}
+  .item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+    border-radius:14px;padding:12px;margin-bottom:10px}
+  .swatch{width:44px;height:44px;border-radius:10px;flex-shrink:0;border:2px solid rgba(255,255,255,.1);
+    display:flex;align-items:center;justify-content:center;font-size:20px}
+  .item .meta{flex:1;min-width:0}
+  .item .meta b{font-size:15px}
+  .item .meta small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .item .del{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:6px}
+
+  .filterbar{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:6px;scrollbar-width:none}
+  .filterbar::-webkit-scrollbar{display:none}
+  .filterbar .chip{white-space:nowrap}
+
+  .empty{text-align:center;color:var(--muted);padding:40px 20px;font-size:14px;line-height:1.6}
+  .empty .big{font-size:40px;display:block;margin-bottom:10px}
+
+  .outfit{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;margin-bottom:14px}
+  .outfit .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px}
+  .outfit .head b{font-size:15px}
+  .score{font-size:12px;color:var(--accent2);background:rgba(200,161,90,.12);
+    padding:3px 10px;border-radius:12px;white-space:nowrap}
+  .score.ai{color:#141414;background:var(--accent);font-weight:700}
+  .pieces{display:flex;gap:10px;flex-wrap:wrap}
+  .piece{display:flex;flex-direction:column;align-items:center;gap:6px;width:64px}
+  .piece .swatch{width:56px;height:56px}
+  .piece small{font-size:11px;color:var(--muted);text-align:center;line-height:1.2}
+  .why{color:var(--muted);font-size:12px;margin-top:12px;line-height:1.5;border-top:1px solid var(--line);padding-top:10px}
+
+  .status{font-size:12px;color:var(--muted);margin-top:8px;text-align:center}
+  .status.ok{color:var(--ok)} .status.err{color:var(--danger)}
+
+  nav{position:fixed;bottom:0;left:0;right:0;max-width:520px;margin:0 auto;
+    background:rgba(18,20,26,.96);backdrop-filter:blur(12px);border-top:1px solid var(--line);
+    display:flex;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+  nav button{flex:1;background:none;border:none;color:var(--muted);font-size:11px;
+    padding:8px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+  nav button .ic{font-size:21px}
+  nav button.on{color:var(--accent)}
+  .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--ok);
+    color:#0a0a0a;padding:11px 20px;border-radius:24px;font-size:14px;font-weight:600;
+    opacity:0;pointer-events:none;transition:.3s;z-index:99;max-width:90%;text-align:center}
+  .toast.show{opacity:1}
+  .sub{color:var(--muted);font-size:12px;margin:2px 0 14px;line-height:1.5}
+</style>
+</head>
+<body>
+
+<header>
+  <select id="langSel" aria-label="Language"></select>
+  <h1 id="appTitle"></h1>
+  <p id="count"></p>
+  <button id="installBtn"></button>
+</header>
+
+<!-- ============ SCANNER ============ -->
+<section id="v-scan" class="view active">
+  <div id="reader"></div>
+  <div class="row" style="margin-bottom:12px">
+    <button class="btn sec" id="startScan"></button>
+    <button class="btn ghost" id="manualAdd" style="flex:0 0 auto"></button>
+  </div>
+  <p class="scan-hint" id="scanHint"></p>
+
+  <div id="addForm" style="display:none">
+    <div class="scanned" id="scannedInfo" style="display:none">
+      <span id="scannedLabel"></span> <code id="scannedCode"></code>
+    </div>
+    <div class="card">
+      <label id="labType"></label>
+      <div class="chips" id="typeChips"></div>
+      <label id="labColor"></label>
+      <div class="chips" id="colorChips"></div>
+      <label id="labSeason"></label>
+      <div class="chips" id="seasonChips"></div>
+      <label id="labOccasion"></label>
+      <div class="chips" id="occasionChips"></div>
+      <label id="labBrand"></label>
+      <input id="brand">
+      <label id="labNote"></label>
+      <textarea id="note"></textarea>
+      <div class="row" style="margin-top:16px">
+        <button class="btn ghost" id="cancelAdd" style="flex:0 0 40%"></button>
+        <button class="btn" id="saveItem"></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GARDE-ROBE ============ -->
+<section id="v-wardrobe" class="view">
+  <div class="filterbar" id="filterbar"></div>
+  <div id="wardrobeList"></div>
+</section>
+
+<!-- ============ TENUES ============ -->
+<section id="v-outfits" class="view">
+  <div class="card">
+    <label id="labOcc"></label>
+    <div class="chips" id="occFilter"></div>
+    <label id="labSea"></label>
+    <div class="chips" id="seaFilter"></div>
+    <button class="btn" id="aiBtn" style="margin-top:16px"></button>
+    <button class="btn sec" id="genBtn" style="margin-top:10px"></button>
+    <p class="sub" id="genSub" style="margin-top:10px"></p>
+  </div>
+  <div id="outfitList"></div>
+</section>
+
+<!-- ============ COMPTE ============ -->
+<section id="v-account" class="view">
+  <div class="card" id="accLoggedOut">
+    <p class="sub" id="accIntro"></p>
+    <label id="labEmail"></label>
+    <input id="email" type="email" autocomplete="email">
+    <label id="labPass"></label>
+    <input id="pass" type="password" autocomplete="current-password">
+    <div class="row" style="margin-top:16px">
+      <button class="btn sec" id="registerBtn" style="flex:0 0 45%"></button>
+      <button class="btn" id="loginBtn"></button>
+    </div>
+    <div class="status" id="authStatus"></div>
+  </div>
+  <div class="card" id="accLoggedIn" style="display:none">
+    <p id="accWho" style="margin:0 0 4px;font-weight:600"></p>
+    <p class="sub" id="accSyncInfo"></p>
+    <button class="btn" id="syncBtn"></button>
+    <button class="btn ghost" id="logoutBtn" style="margin-top:10px"></button>
+    <div class="status" id="syncStatus"></div>
+  </div>
+</section>
+
+<nav>
+  <button data-v="scan" class="on"><span class="ic">📷</span><span class="lbl" id="navScan"></span></button>
+  <button data-v="wardrobe"><span class="ic">👕</span><span class="lbl" id="navWard"></span></button>
+  <button data-v="outfits"><span class="ic">✨</span><span class="lbl" id="navOut"></span></button>
+  <button data-v="account"><span class="ic">👤</span><span class="lbl" id="navAcc"></span></button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   DONNÉES DE RÉFÉRENCE
+========================================================= */
+const TYPES = [
+  {k:'haut',   emo:'👕', slot:'top'},
+  {k:'bas',    emo:'👖', slot:'bottom'},
+  {k:'robe',   emo:'👗', slot:'dress'},
+  {k:'veste',  emo:'🧥', slot:'layer'},
+  {k:'chauss', emo:'👟', slot:'shoes'},
+  {k:'access', emo:'👜', slot:'acc'},
+];
+const COLORS = [
+  {k:'noir',  hex:'#111',    fam:'neutre'},
+  {k:'blanc', hex:'#f4f4f4', fam:'neutre'},
+  {k:'gris',  hex:'#8a8f98', fam:'neutre'},
+  {k:'beige', hex:'#d8c3a0', fam:'neutre'},
+  {k:'marron',hex:'#7a5230', fam:'neutre'},
+  {k:'marine',hex:'#22314f', fam:'froid'},
+  {k:'bleu',  hex:'#2f6fd0', fam:'froid'},
+  {k:'vert',  hex:'#3f8f5a', fam:'froid'},
+  {k:'violet',hex:'#7a4fbf', fam:'froid'},
+  {k:'rouge', hex:'#c0392b', fam:'chaud'},
+  {k:'orange',hex:'#e07b2f', fam:'chaud'},
+  {k:'jaune', hex:'#e3c02f', fam:'chaud'},
+  {k:'rose',  hex:'#d76a94', fam:'chaud'},
+];
+const SEASON_KEYS = ['spring','summer','autumn','winter','all'];
+const OCC_KEYS    = ['casual','work','evening','sport','chic'];
+const colorMap = Object.fromEntries(COLORS.map(c=>[c.k,c]));
+const typeMap  = Object.fromEntries(TYPES.map(t=>[t.k,t]));
+
+/* =========================================================
+   TRADUCTIONS  (FR / EN / ES)
+========================================================= */
+const I18N = {
+  fr:{
+    _name:'Français',
+    appName:'Snap<span>Fit</span>',
+    count:n=>`${n} vêtement${n>1?'s':''} dans ta garde-robe`,
+    navScan:'Scanner', navWard:'Garde-robe', navOut:'Tenues', navAcc:'Compte',
+    startCam:'📷 Démarrer la caméra', stopCam:'⏹ Arrêter', manual:'✏️ Manuel',
+    scanHint:"Vise le code-barres sur l'étiquette. Un code-barres seul ne décrit pas le vêtement — tu complètes la fiche juste après (une seule fois par pièce).",
+    scanned:'Code scanné :',
+    labType:'Type de vêtement', labColor:'Couleur principale', labSeason:'Saison',
+    labOccasion:'Occasion', labBrand:'Marque (optionnel)', brandPh:'ex : Hugo Boss',
+    labNote:'Note (optionnel)', notePh:'ex : coupe slim, col en V…',
+    cancel:'Annuler', save:'Enregistrer',
+    chooseType:'Choisis un type', chooseColor:'Choisis une couleur',
+    dup:'Ce code est déjà dans ta garde-robe', added:'✓ Vêtement ajouté', deleted:'Supprimé',
+    all:'Tous', emptyWardrobe:'Ta garde-robe est vide.<br>Scanne ou ajoute un vêtement pour commencer.',
+    emptyCat:'Aucun vêtement dans cette catégorie.',
+    labOcc:'Occasion visée', labSea:'Saison',
+    ai:'✨ Suggestions IA', gen:'⚡ Composer (rapide, hors-ligne)',
+    genSub:"L'IA compose tes tenues et les explique. Le mode rapide fonctionne sans connexion, avec le moteur de couleurs local.",
+    any:'Peu importe', needMore:'Ajoute au moins un haut et un bas (ou une robe) pour composer des tenues.',
+    noCompat:'Pas assez de pièces compatibles.<br>Essaie « Toutes saisons » ou ajoute des vêtements.',
+    composed:n=>`${n} tenues composées`, outfit:'Tenue', palette:'Palette',
+    scoreWords:['Audacieux','Correct','Harmonieux','Excellent'], aiBadge:'IA',
+    aiThinking:"L'IA compose tes tenues…", aiUnavailable:'IA non configurée sur le serveur — moteur local utilisé.',
+    aiError:'IA indisponible — moteur local utilisé.',
+    noteNeutral:'Camaïeu de neutres : sobre et intemporel.',
+    noteAccent:'Une touche de couleur sur base neutre : valeur sûre.',
+    noteColor:'Association de couleurs assumée : joue la carte de la personnalité.',
+    install:'⬇ Installer', camErr:'Caméra indisponible — utilise ✏️ Manuel',
+    accIntro:'Crée un compte pour synchroniser ta garde-robe entre ton téléphone et ton ordinateur.',
+    labEmail:'E-mail', labPass:'Mot de passe (6 caractères min.)',
+    login:'Se connecter', register:'Créer un compte',
+    loggedIn:e=>`Connecté : ${e}`, syncInfo:'Ta garde-robe est synchronisée sur ce compte.',
+    syncNow:'🔄 Synchroniser maintenant', logout:'Se déconnecter',
+    syncing:'Synchronisation…', synced:'✓ Synchronisé', syncErr:'Échec de synchronisation',
+    loggingIn:'Connexion…', badCreds:'E-mail ou mot de passe incorrect',
+    emailTaken:'Cet e-mail a déjà un compte', weakPass:'Mot de passe trop court (6 min.)',
+    invalidEmail:'E-mail invalide', netErr:'Serveur injoignable (app hors-ligne ?)',
+    welcome:'✓ Bienvenue !', pulled:'✓ Garde-robe récupérée',
+    types:{haut:'Haut',bas:'Bas',robe:'Robe',veste:'Veste',chauss:'Chaussures',access:'Accessoire'},
+    colors:{noir:'Noir',blanc:'Blanc',gris:'Gris',beige:'Beige',marron:'Marron',marine:'Marine',bleu:'Bleu',vert:'Vert',violet:'Violet',rouge:'Rouge',orange:'Orange',jaune:'Jaune',rose:'Rose'},
+    seasons:{spring:'Printemps',summer:'Été',autumn:'Automne',winter:'Hiver',all:'Toutes saisons'},
+    occs:{casual:'Décontracté',work:'Travail',evening:'Soirée',sport:'Sport',chic:'Chic'},
+  },
+  en:{
+    _name:'English',
+    appName:'Snap<span>Fit</span>',
+    count:n=>`${n} item${n>1?'s':''} in your wardrobe`,
+    navScan:'Scan', navWard:'Wardrobe', navOut:'Outfits', navAcc:'Account',
+    startCam:'📷 Start camera', stopCam:'⏹ Stop', manual:'✏️ Manual',
+    scanHint:"Point at the barcode on the label. A barcode alone doesn't describe the item — you fill in the details right after (once per piece).",
+    scanned:'Scanned code:',
+    labType:'Item type', labColor:'Main color', labSeason:'Season',
+    labOccasion:'Occasion', labBrand:'Brand (optional)', brandPh:'e.g. Hugo Boss',
+    labNote:'Note (optional)', notePh:'e.g. slim fit, V-neck…',
+    cancel:'Cancel', save:'Save',
+    chooseType:'Pick a type', chooseColor:'Pick a color',
+    dup:'This code is already in your wardrobe', added:'✓ Item added', deleted:'Removed',
+    all:'All', emptyWardrobe:'Your wardrobe is empty.<br>Scan or add an item to get started.',
+    emptyCat:'No items in this category.',
+    labOcc:'Target occasion', labSea:'Season',
+    ai:'✨ AI suggestions', gen:'⚡ Quick build (offline)',
+    genSub:'AI builds and explains your outfits. Quick mode works offline with the local color engine.',
+    any:'Any', needMore:'Add at least a top and a bottom (or a dress) to build outfits.',
+    noCompat:'Not enough matching pieces.<br>Try “All seasons” or add more items.',
+    composed:n=>`${n} outfits created`, outfit:'Outfit', palette:'Palette',
+    scoreWords:['Bold','Decent','Harmonious','Excellent'], aiBadge:'AI',
+    aiThinking:'AI is building your outfits…', aiUnavailable:'AI not configured on the server — using local engine.',
+    aiError:'AI unavailable — using local engine.',
+    noteNeutral:'All neutrals: sober and timeless.',
+    noteAccent:'A pop of color on a neutral base: a safe bet.',
+    noteColor:'Confident color pairing: show some personality.',
+    install:'⬇ Install', camErr:'Camera unavailable — use ✏️ Manual',
+    accIntro:'Create an account to sync your wardrobe between your phone and computer.',
+    labEmail:'Email', labPass:'Password (min. 6 characters)',
+    login:'Log in', register:'Sign up',
+    loggedIn:e=>`Signed in: ${e}`, syncInfo:'Your wardrobe is synced to this account.',
+    syncNow:'🔄 Sync now', logout:'Log out',
+    syncing:'Syncing…', synced:'✓ Synced', syncErr:'Sync failed',
+    loggingIn:'Signing in…', badCreds:'Wrong email or password',
+    emailTaken:'This email already has an account', weakPass:'Password too short (min. 6)',
+    invalidEmail:'Invalid email', netErr:'Server unreachable (app offline?)',
+    welcome:'✓ Welcome!', pulled:'✓ Wardrobe loaded',
+    types:{haut:'Top',bas:'Bottom',robe:'Dress',veste:'Jacket',chauss:'Shoes',access:'Accessory'},
+    colors:{noir:'Black',blanc:'White',gris:'Gray',beige:'Beige',marron:'Brown',marine:'Navy',bleu:'Blue',vert:'Green',violet:'Purple',rouge:'Red',orange:'Orange',jaune:'Yellow',rose:'Pink'},
+    seasons:{spring:'Spring',summer:'Summer',autumn:'Autumn',winter:'Winter',all:'All seasons'},
+    occs:{casual:'Casual',work:'Work',evening:'Evening',sport:'Sport',chic:'Smart'},
+  },
+  es:{
+    _name:'Español',
+    appName:'Snap<span>Fit</span>',
+    count:n=>`${n} prenda${n>1?'s':''} en tu armario`,
+    navScan:'Escanear', navWard:'Armario', navOut:'Conjuntos', navAcc:'Cuenta',
+    startCam:'📷 Abrir cámara', stopCam:'⏹ Parar', manual:'✏️ Manual',
+    scanHint:'Apunta al código de barras de la etiqueta. Un código no describe la prenda — completas la ficha justo después (una vez por prenda).',
+    scanned:'Código escaneado:',
+    labType:'Tipo de prenda', labColor:'Color principal', labSeason:'Temporada',
+    labOccasion:'Ocasión', labBrand:'Marca (opcional)', brandPh:'ej. Hugo Boss',
+    labNote:'Nota (opcional)', notePh:'ej. corte slim, cuello en V…',
+    cancel:'Cancelar', save:'Guardar',
+    chooseType:'Elige un tipo', chooseColor:'Elige un color',
+    dup:'Este código ya está en tu armario', added:'✓ Prenda añadida', deleted:'Eliminada',
+    all:'Todas', emptyWardrobe:'Tu armario está vacío.<br>Escanea o añade una prenda para empezar.',
+    emptyCat:'No hay prendas en esta categoría.',
+    labOcc:'Ocasión deseada', labSea:'Temporada',
+    ai:'✨ Sugerencias IA', gen:'⚡ Crear rápido (sin conexión)',
+    genSub:'La IA crea y explica tus conjuntos. El modo rápido funciona sin conexión con el motor de colores local.',
+    any:'Cualquiera', needMore:'Añade al menos una parte de arriba y una de abajo (o un vestido) para crear conjuntos.',
+    noCompat:'No hay suficientes prendas compatibles.<br>Prueba «Todas las temporadas» o añade prendas.',
+    composed:n=>`${n} conjuntos creados`, outfit:'Conjunto', palette:'Paleta',
+    scoreWords:['Atrevido','Correcto','Armonioso','Excelente'], aiBadge:'IA',
+    aiThinking:'La IA está creando tus conjuntos…', aiUnavailable:'IA no configurada en el servidor — usando motor local.',
+    aiError:'IA no disponible — usando motor local.',
+    noteNeutral:'Todo neutros: sobrio y atemporal.',
+    noteAccent:'Un toque de color sobre base neutra: apuesta segura.',
+    noteColor:'Combinación de colores con carácter: muestra personalidad.',
+    install:'⬇ Instalar', camErr:'Cámara no disponible — usa ✏️ Manual',
+    accIntro:'Crea una cuenta para sincronizar tu armario entre el teléfono y el ordenador.',
+    labEmail:'Correo', labPass:'Contraseña (mín. 6 caracteres)',
+    login:'Entrar', register:'Crear cuenta',
+    loggedIn:e=>`Conectado: ${e}`, syncInfo:'Tu armario está sincronizado en esta cuenta.',
+    syncNow:'🔄 Sincronizar ahora', logout:'Cerrar sesión',
+    syncing:'Sincronizando…', synced:'✓ Sincronizado', syncErr:'Error de sincronización',
+    loggingIn:'Entrando…', badCreds:'Correo o contraseña incorrectos',
+    emailTaken:'Este correo ya tiene una cuenta', weakPass:'Contraseña demasiado corta (mín. 6)',
+    invalidEmail:'Correo inválido', netErr:'Servidor no disponible (¿app sin conexión?)',
+    welcome:'✓ ¡Bienvenido!', pulled:'✓ Armario cargado',
+    types:{haut:'Arriba',bas:'Abajo',robe:'Vestido',veste:'Chaqueta',chauss:'Zapatos',access:'Accesorio'},
+    colors:{noir:'Negro',blanc:'Blanco',gris:'Gris',beige:'Beige',marron:'Marrón',marine:'Azul marino',bleu:'Azul',vert:'Verde',violet:'Morado',rouge:'Rojo',orange:'Naranja',jaune:'Amarillo',rose:'Rosa'},
+    seasons:{spring:'Primavera',summer:'Verano',autumn:'Otoño',winter:'Invierno',all:'Todas las temporadas'},
+    occs:{casual:'Casual',work:'Trabajo',evening:'Noche',sport:'Deporte',chic:'Elegante'},
+  },
+};
+
+/* ---------- LANGUE ---------- */
+const SUPPORTED=['fr','en','es'];
+let lang = localStorage.getItem('snapfit.lang');
+if(!SUPPORTED.includes(lang)){
+  const nav=(navigator.language||'en').slice(0,2).toLowerCase();
+  lang = SUPPORTED.includes(nav)?nav:'en';
+}
+let L = I18N[lang];
+
+/* ---------- ÉTAT ---------- */
+const STORE='snapfit.wardrobe';
+let wardrobe = JSON.parse(localStorage.getItem(STORE)||'[]');
+let lastSeason = localStorage.getItem('snapfit.lastSeason')||'all';
+let lastOcc    = localStorage.getItem('snapfit.lastOcc')||'casual';
+let token = localStorage.getItem('snapfit.token')||'';
+let userEmail = localStorage.getItem('snapfit.email')||'';
+
+function $(id){return document.getElementById(id);}
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
+function save(){localStorage.setItem(STORE,JSON.stringify(wardrobe));updateCount();schedulePush();}
+function updateCount(){$('count').textContent = L.count(wardrobe.length);}
+
+/* ---------- API ---------- */
+async function api(path, opts={}){
+  const headers = Object.assign({'content-type':'application/json'}, opts.headers||{});
+  if(token) headers['authorization']='Bearer '+token;
+  const res = await fetch(path, Object.assign({}, opts, {headers}));
+  let data={}; try{data=await res.json();}catch{}
+  return {ok:res.ok, status:res.status, data};
+}
+let pushTimer=null;
+function schedulePush(){
+  if(!token) return;
+  clearTimeout(pushTimer);
+  pushTimer=setTimeout(pushWardrobe, 1200);
+}
+async function pushWardrobe(){
+  if(!token) return;
+  try{ await api('/api/wardrobe',{method:'PUT',body:JSON.stringify({items:wardrobe})}); }
+  catch{}
+}
+async function pullWardrobe(silent){
+  if(!token) return;
+  try{
+    const {ok,data}=await api('/api/wardrobe');
+    if(ok){
+      const server=data.items||[];
+      if(server.length){ wardrobe=server; localStorage.setItem(STORE,JSON.stringify(wardrobe)); }
+      else if(wardrobe.length){ await pushWardrobe(); }
+      updateCount(); renderWardrobe();
+      if(!silent) toast(L.pulled);
+    }
+  }catch{ if(!silent) toast(L.netErr); }
+}
+
+/* ---------- FORMULAIRE ---------- */
+let currentCode=null;
+function chipGroup(el,keys,labelFn,preset){
+  el.innerHTML='';el._val = preset||null;
+  keys.forEach(k=>{
+    const c=document.createElement('div');
+    c.className='chip'+(preset===k?' on':'');c.textContent=labelFn(k);c.dataset.k=k;
+    c.onclick=()=>{[...el.children].forEach(x=>x.classList.remove('on'));c.classList.add('on');el._val=k;};
+    el.appendChild(c);
+  });
+}
+function buildFormChips(){
+  chipGroup($('typeChips'),TYPES.map(t=>t.k),k=>typeMap[k].emo+' '+L.types[k]);
+  chipGroup($('colorChips'),COLORS.map(c=>c.k),k=>L.colors[k]);
+  chipGroup($('seasonChips'),SEASON_KEYS,k=>L.seasons[k],lastSeason);
+  chipGroup($('occasionChips'),OCC_KEYS,k=>L.occs[k],lastOcc);
+}
+function showForm(code){
+  currentCode=code||null;$('addForm').style.display='block';
+  const info=$('scannedInfo');
+  if(code){info.style.display='block';$('scannedCode').textContent=code;} else info.style.display='none';
+  $('addForm').scrollIntoView({behavior:'smooth'});
+}
+function resetForm(){buildFormChips();$('brand').value='';$('note').value='';$('addForm').style.display='none';currentCode=null;}
+function saveItem(){
+  if(!$('typeChips')._val){toast(L.chooseType);return;}
+  if(!$('colorChips')._val){toast(L.chooseColor);return;}
+  const item={id: currentCode || ('m'+Date.now()), code: currentCode||'',
+    type:$('typeChips')._val, color:$('colorChips')._val,
+    season:$('seasonChips')._val||'all', occasion:$('occasionChips')._val||'casual',
+    brand:$('brand').value.trim(), note:$('note').value.trim(), added:Date.now()};
+  if(currentCode && wardrobe.some(w=>w.id===currentCode)){toast(L.dup);return;}
+  lastSeason=item.season;lastOcc=item.occasion;
+  localStorage.setItem('snapfit.lastSeason',lastSeason);localStorage.setItem('snapfit.lastOcc',lastOcc);
+  wardrobe.push(item);save();resetForm();renderWardrobe();toast(L.added);
+}
+
+/* ---------- SCANNER ---------- */
+let scanner=null,scanning=false;
+function toggleScan(){
+  if(scanning){stopScan();$('startScan').textContent=L.startCam;return;}
+  scanner=new Html5Qrcode('reader');
+  scanner.start({facingMode:'environment'},
+    {fps:10,qrbox:{width:250,height:150},
+     formatsToSupport:[
+       Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,
+       Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,
+       Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,
+       Html5QrcodeSupportedFormats.QR_CODE]},
+    (txt)=>{ if(navigator.vibrate)navigator.vibrate(80);
+      stopScan();$('startScan').textContent=L.startCam;showForm(txt); },()=>{})
+  .then(()=>{scanning=true;$('startScan').textContent=L.stopCam;})
+  .catch(()=>toast(L.camErr));
+}
+function stopScan(){if(scanner&&scanning){scanner.stop().then(()=>scanner.clear()).catch(()=>{});scanning=false;}}
+
+/* ---------- GARDE-ROBE ---------- */
+let filter='all';
+function renderFilterbar(){
+  const fb=$('filterbar');fb.innerHTML='';
+  const opts=[{k:'all',label:L.all}].concat(TYPES.map(t=>({k:t.k,label:t.emo+' '+L.types[t.k]})));
+  opts.forEach(o=>{
+    const c=document.createElement('div');c.className='chip'+(filter===o.k?' on':'');
+    c.textContent=o.label;c.onclick=()=>{filter=o.k;renderFilterbar();renderWardrobe();};
+    fb.appendChild(c);
+  });
+}
+function itemRow(it){
+  const col=colorMap[it.color]||{hex:'#555'}, ty=typeMap[it.type]||{emo:'👕'};
+  const cname=(L.colors[it.color]||it.color), tname=(L.types[it.type]||it.type);
+  const d=document.createElement('div');d.className='item';
+  d.innerHTML=`<div class="swatch" style="background:${col.hex}">${ty.emo}</div>
+    <div class="meta"><b>${tname} · ${cname.toLowerCase()}</b>
+    <small>${L.occs[it.occasion]||it.occasion} · ${L.seasons[it.season]||it.season}${it.brand?' · '+it.brand:''}</small></div>
+    <button class="del">✕</button>`;
+  d.querySelector('.del').onclick=()=>{wardrobe=wardrobe.filter(w=>w.id!==it.id);save();renderWardrobe();toast(L.deleted);};
+  return d;
+}
+function renderWardrobe(){
+  const list=$('wardrobeList');list.innerHTML='';
+  let items = filter==='all'?wardrobe:wardrobe.filter(w=>w.type===filter);
+  if(!wardrobe.length){list.innerHTML=`<div class="empty"><span class="big">👗</span>${L.emptyWardrobe}</div>`;return;}
+  if(!items.length){list.innerHTML=`<div class="empty">${L.emptyCat}</div>`;return;}
+  items.slice().reverse().forEach(it=>list.appendChild(itemRow(it)));
+}
+
+/* ---------- MOTEUR LOCAL ---------- */
+function colorScore(a,b){
+  const ca=colorMap[a],cb=colorMap[b];
+  if(!ca||!cb) return 1;
+  if(a===b) return 1.5;
+  if(ca.fam==='neutre'||cb.fam==='neutre') return 2;
+  const good=[['bleu','orange'],['marine','rouge'],['vert','marron'],['violet','jaune'],['rose','gris'],['bleu','rose'],['vert','beige']];
+  if(good.some(p=>(p[0]===a&&p[1]===b)||(p[0]===b&&p[1]===a))) return 2;
+  if(ca.fam===cb.fam) return 1.2;
+  return 0.4;
+}
+function seasonOk(it,sea){return sea==='all'||it.season==='all'||it.season===sea;}
+function occOk(it,occ){return !occ||it.occasion===occ||it.occasion==='casual';}
+function buildOutfits(occ,sea){
+  const pool=wardrobe.filter(it=>seasonOk(it,sea)&&occOk(it,occ));
+  const by=s=>pool.filter(it=>typeMap[it.type]&&typeMap[it.type].slot===s);
+  const tops=by('top'),bottoms=by('bottom'),dresses=by('dress'),layers=by('layer'),shoes=by('shoes'),accs=by('acc');
+  let combos=[];
+  tops.forEach(t=>bottoms.forEach(b=>combos.push({pieces:[t,b]})));
+  dresses.forEach(d=>combos.push({pieces:[d]}));
+  combos.forEach(c=>{
+    const anchor=c.pieces[0];
+    const pick=arr=>{if(!arr.length)return null;return arr.map(x=>({x,s:colorScore(anchor.color,x.color)})).sort((a,b)=>b.s-a.s)[0].x;};
+    const sh=pick(shoes); if(sh)c.pieces.push(sh);
+    if(sea==='winter'||sea==='autumn'||occ==='chic'||occ==='work'){const ly=pick(layers);if(ly)c.pieces.push(ly);}
+    const ac=pick(accs); if(ac)c.pieces.push(ac);
+    let s=0,n=0;
+    for(let i=0;i<c.pieces.length;i++)for(let j=i+1;j<c.pieces.length;j++){s+=colorScore(c.pieces[i].color,c.pieces[j].color);n++;}
+    c.score=(n?s/n:1)+Math.min(c.pieces.length,4)*0.15;
+  });
+  return combos.sort((a,b)=>b.score-a.score).slice(0,6);
+}
+function styleNote(c){
+  const neutres=c.pieces.filter(p=>(colorMap[p.color]||{}).fam==='neutre').length;
+  if(neutres===c.pieces.length) return L.noteNeutral;
+  if(neutres>=c.pieces.length-1) return L.noteAccent;
+  return L.noteColor;
+}
+function pieceHTML(p){
+  const col=colorMap[p.color]||{hex:'#555'}, ty=typeMap[p.type]||{emo:'👕'};
+  return `<div class="piece"><div class="swatch" style="background:${col.hex}">${ty.emo}</div>
+    <small>${L.types[p.type]||p.type}<br>${(L.colors[p.color]||p.color).toLowerCase()}</small></div>`;
+}
+function outfitCard(c,i){
+  const w = c.score>2?3:c.score>1.5?2:c.score>1?1:0;
+  const el=document.createElement('div');el.className='outfit';
+  const colors=[...new Set(c.pieces.map(p=>L.colors[p.color]).filter(Boolean))];
+  el.innerHTML=`<div class="head"><b>${L.outfit} ${i+1}</b><span class="score">${L.scoreWords[w]}</span></div>
+    <div class="pieces">${c.pieces.map(pieceHTML).join('')}</div>
+    <div class="why">${L.palette} : ${colors.join(' · ')}. ${styleNote(c)}</div>`;
+  return el;
+}
+function generateLocal(){
+  const occ=$('occFilter')._val, sea=$('seaFilter')._val||'all';
+  const list=$('outfitList');list.innerHTML='';
+  if(wardrobe.length<2){list.innerHTML=`<div class="empty">${L.needMore}</div>`;return;}
+  const outfits=buildOutfits(occ,sea);
+  if(!outfits.length){list.innerHTML=`<div class="empty">${L.noCompat}</div>`;return;}
+  outfits.forEach((c,i)=>list.appendChild(outfitCard(c,i)));
+  toast(L.composed(outfits.length));
+}
+
+/* ---------- SUGGESTIONS IA ---------- */
+function aiCard(o,i){
+  const el=document.createElement('div');el.className='outfit';
+  const pieces=(o.pieceIds||[]).map(id=>wardrobe.find(w=>w.id===id)).filter(Boolean);
+  if(!pieces.length) return null;
+  const name=o.name||`${L.outfit} ${i+1}`;
+  el.innerHTML=`<div class="head"><b>${name}</b><span class="score ai">${L.aiBadge}</span></div>
+    <div class="pieces">${pieces.map(pieceHTML).join('')}</div>
+    ${o.why?`<div class="why">${o.why}</div>`:''}`;
+  return el;
+}
+async function generateAI(){
+  const occ=$('occFilter')._val, sea=$('seaFilter')._val||'all';
+  const list=$('outfitList');
+  if(wardrobe.length<2){list.innerHTML=`<div class="empty">${L.needMore}</div>`;return;}
+  $('aiBtn').disabled=true; list.innerHTML=`<div class="empty">${L.aiThinking}</div>`;
+  try{
+    const {ok,data}=await api('/api/suggest',{method:'POST',body:JSON.stringify({items:wardrobe,occasion:occ,season:sea,lang})});
+    if(ok && data.source==='ai' && Array.isArray(data.outfits) && data.outfits.length){
+      list.innerHTML='';
+      let shown=0;
+      data.outfits.forEach((o,i)=>{const card=aiCard(o,i); if(card){list.appendChild(card);shown++;}});
+      if(!shown){ toast(L.aiError); generateLocal(); }
+      else toast(L.composed(shown));
+    } else {
+      toast(data.source==='unavailable'?L.aiUnavailable:L.aiError);
+      generateLocal();
+    }
+  }catch{
+    toast(L.aiError); generateLocal();
+  }finally{ $('aiBtn').disabled=false; }
+}
+
+/* ---------- COMPTE ---------- */
+function renderAccount(){
+  const inLogged=!!token;
+  $('accLoggedOut').style.display=inLogged?'none':'block';
+  $('accLoggedIn').style.display=inLogged?'block':'none';
+  if(inLogged){ $('accWho').textContent=L.loggedIn(userEmail); }
+}
+function authErrMsg(code){
+  return ({bad_credentials:L.badCreds,email_taken:L.emailTaken,weak_password:L.weakPass,invalid_email:L.invalidEmail})[code]||L.syncErr;
+}
+async function doAuth(path){
+  const email=$('email').value.trim(), password=$('pass').value;
+  const st=$('authStatus'); st.className='status'; st.textContent=L.loggingIn;
+  try{
+    const {ok,data}=await api(path,{method:'POST',body:JSON.stringify({email,password})});
+    if(ok && data.token){
+      token=data.token; userEmail=data.email||email;
+      localStorage.setItem('snapfit.token',token); localStorage.setItem('snapfit.email',userEmail);
+      st.className='status ok'; st.textContent=L.welcome; toast(L.welcome);
+      renderAccount(); await pullWardrobe(true); toast(L.synced);
+    } else {
+      st.className='status err'; st.textContent=authErrMsg(data.error);
+    }
+  }catch{ st.className='status err'; st.textContent=L.netErr; }
+}
+async function doSync(){
+  const st=$('syncStatus'); st.className='status'; st.textContent=L.syncing;
+  try{ await pushWardrobe(); await pullWardrobe(true); st.className='status ok'; st.textContent=L.synced; }
+  catch{ st.className='status err'; st.textContent=L.syncErr; }
+}
+function logout(){
+  token=''; userEmail='';
+  localStorage.removeItem('snapfit.token'); localStorage.removeItem('snapfit.email');
+  renderAccount();
+}
+
+/* ---------- LANGUE : appliquer ---------- */
+function applyLang(){
+  L=I18N[lang]; document.documentElement.lang=lang;
+  $('appTitle').innerHTML=L.appName;
+  $('navScan').textContent=L.navScan; $('navWard').textContent=L.navWard;
+  $('navOut').textContent=L.navOut; $('navAcc').textContent=L.navAcc;
+  $('startScan').textContent = scanning?L.stopCam:L.startCam;
+  $('manualAdd').textContent=L.manual; $('scanHint').textContent=L.scanHint;
+  $('scannedLabel').textContent=L.scanned;
+  $('labType').textContent=L.labType; $('labColor').textContent=L.labColor;
+  $('labSeason').textContent=L.labSeason; $('labOccasion').textContent=L.labOccasion;
+  $('labBrand').textContent=L.labBrand; $('brand').placeholder=L.brandPh;
+  $('labNote').textContent=L.labNote; $('note').placeholder=L.notePh;
+  $('cancelAdd').textContent=L.cancel; $('saveItem').textContent=L.save;
+  $('labOcc').textContent=L.labOcc; $('labSea').textContent=L.labSea;
+  $('aiBtn').textContent=L.ai; $('genBtn').textContent=L.gen; $('genSub').textContent=L.genSub;
+  $('installBtn').textContent=L.install;
+  $('accIntro').textContent=L.accIntro; $('labEmail').textContent=L.labEmail; $('labPass').textContent=L.labPass;
+  $('registerBtn').textContent=L.register; $('loginBtn').textContent=L.login;
+  $('accSyncInfo').textContent=L.syncInfo; $('syncBtn').textContent=L.syncNow; $('logoutBtn').textContent=L.logout;
+  buildFormChips();
+  chipGroup($('occFilter'),[''].concat(OCC_KEYS),k=>k?L.occs[k]:L.any,'');
+  chipGroup($('seaFilter'),SEASON_KEYS,k=>L.seasons[k],'all');
+  renderFilterbar(); renderWardrobe(); updateCount(); renderAccount();
+  $('outfitList').innerHTML='';
+}
+
+/* ---------- SÉLECTEUR DE LANGUE ---------- */
+const langSel=$('langSel');
+SUPPORTED.forEach(l=>{const o=document.createElement('option');o.value=l;o.textContent=I18N[l]._name;langSel.appendChild(o);});
+langSel.value=lang;
+langSel.onchange=()=>{lang=langSel.value;localStorage.setItem('snapfit.lang',lang);applyLang();};
+
+/* ---------- NAVIGATION ---------- */
+document.querySelectorAll('nav button').forEach(b=>{
+  b.onclick=()=>{
+    const v=b.dataset.v;
+    document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+    $('v-'+v).classList.add('active');
+    if(v!=='scan')stopScan();
+    if(v==='wardrobe')renderWardrobe();
+    if(v==='account')renderAccount();
+  };
+});
+$('startScan').onclick=toggleScan;
+$('manualAdd').onclick=()=>showForm(null);
+$('cancelAdd').onclick=resetForm;
+$('saveItem').onclick=saveItem;
+$('aiBtn').onclick=generateAI;
+$('genBtn').onclick=generateLocal;
+$('loginBtn').onclick=()=>doAuth('/api/login');
+$('registerBtn').onclick=()=>doAuth('/api/register');
+$('syncBtn').onclick=doSync;
+$('logoutBtn').onclick=logout;
+
+/* ---------- PWA ---------- */
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('installBtn').style.display='block';});
+$('installBtn').onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBtn').style.display='none';};
+window.addEventListener('appinstalled',()=>{$('installBtn').style.display='none';});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+
+/* ---------- INIT ---------- */
+applyLang();
+if(token) pullWardrobe(true);
